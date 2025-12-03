@@ -3,8 +3,8 @@
   "authenticationMethod": "route",
   "routes": [
     {
-      "source": "^/odata/(.*)$",
-      "target": "/odata/$1",
+      "source": "^/sap/opu/odata/sap/(.*)$",
+      "target": "/sap/opu/odata/sap/$1",
       "destination": "srv-api",
       "authenticationType": "xsuaa",
       "csrfProtection": false
