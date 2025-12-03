@@ -1,0 +1,146 @@
+_schema-version: 3.3.0
+ID: capmHome
+description: A simple CAP project.
+version: 1.0.0
+modules:
+  - name: capmHome-srv
+    type: nodejs
+    path: gen/srv
+    requires:
+      - name: capmHome-postgres
+      - name: uaa_capmHome
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    parameters:
+      buildpack: nodejs_buildpack
+      instances: 1
+    build-parameters:
+      builder: npm-ci
+  - name: capmHome-postgres-deployer
+    type: nodejs
+    path: gen/pg
+    requires:
+      - name: capmHome-postgres
+      - name: uaa_capmHome
+    parameters:
+      buildpack: nodejs_buildpack
+      no-route: true
+      no-start: true
+      tasks:
+        - command: npm start
+          name: deploy-to-postgresql
+  - name: capmHome-destination-content
+    type: com.sap.application.content
+    requires:
+      - name: capmHome-destination-service
+        parameters:
+          content-target: true
+      - name: capmHome_html_repo_host
+        parameters:
+          service-key:
+            name: capmHome_html_repo_host-key
+      - name: uaa_capmHome
+        parameters:
+          service-key:
+            name: uaa_capmHome-key
+    parameters:
+      content:
+        instance:
+          destinations:
+            - Name: capmHome_approuter_capmHome_html_repo_host
+              ServiceInstanceName: capmHome-html5-app-host-service
+              ServiceKeyName: capmHome_html_repo_host-key
+              sap.cloud.service: capmHomeapprouter
+            - Authentication: OAuth2UserTokenExchange
+              Name: capmHome_approuter_uaa_capmHome
+              ServiceInstanceName: capmHome-xsuaa-service
+              ServiceKeyName: uaa_capmHome-key
+              sap.cloud.service: capmHomeapprouter
+          existing_destinations_policy: update
+    build-parameters:
+      no-source: true
+  - name: capmHome-app-content
+    type: com.sap.application.content
+    path: .
+    requires:
+      - name: capmHome_html_repo_host
+        parameters:
+          content-target: true
+    build-parameters:
+      build-result: resources
+      requires:
+        - artifacts:
+            - appcapmhomeui5.zip
+          name: appcapmhomeui5
+          target-path: resources/
+  - name: appcapmhomeui5
+    type: html5
+    path: app/capmhome-ui5
+    build-parameters:
+      build-result: dist
+      builder: custom
+      commands:
+        - npm install
+        - npm run build:cf
+      supported-platforms:
+        []
+resources:
+  - name: capmHome-postgres
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: postgresql-db
+      service-plan: trial
+  - name: capmHome-destination-service
+    type: org.cloudfoundry.managed-service
+    parameters:
+      config:
+        HTML5Runtime_enabled: true
+        init_data:
+          instance:
+            destinations:
+              - Authentication: NoAuthentication
+                Name: ui5
+                ProxyType: Internet
+                Type: HTTP
+                URL: https://ui5.sap.com
+              - Authentication: NoAuthentication
+                HTML5.DynamicDestination: true
+                HTML5.ForwardAuthToken: true
+                Name: srv-api
+                ProxyType: Internet
+                Type: HTTP
+                URL: ~{srv-api/srv-url}
+            existing_destinations_policy: update
+        version: 1.0.0
+      service: destination
+      service-name: capmHome-destination-service
+      service-plan: lite
+    requires:
+    - name: srv-api
+  - name: capmHome_html_repo_host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-name: capmHome-html5-app-host-service
+      service-plan: app-host
+  - name: uaa_capmHome
+    type: org.cloudfoundry.managed-service
+    parameters:
+      path: ./xs-security.json
+      service: xsuaa
+      service-name: capmHome-xsuaa-service
+      service-plan: application
+      config:
+        xsappname: capmHome-${org}-${space}
+        tenant-mode: dedicated
+parameters:
+  deploy_mode: html5-repo
+  enable-parallel-deployments: true
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production

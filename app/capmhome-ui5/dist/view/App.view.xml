@@ -1,0 +1,14 @@
+<mvc:View controllerName="app.capmhomeui5.controller.App"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m">
+   <App>
+        <Page id="page" title="{i18n>title}">
+            <List items="{
+                path: '/Member'
+            }" >
+                <StandardListItem
+                title="{mname}"/>
+            </List>
+        </Page>
+    </App>
+</mvc:View>
